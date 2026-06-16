@@ -2,19 +2,19 @@
 
 **MSc Thesis · Media Technology · Linköping University**
 
-Real-time infrared tracking and spatial audio panning system that dynamically positions a presenter's voice in a 7.1 surround dome theatre based on their physical location.
+Infrared tracking and audio panning system that places a presenter's voice at their physical position in a 7.1 surround dome.
 
 ---
 
 ## Overview
 
-In dome theatres and planetariums, pre-rendered content has its audio carefully mixed to match the visual direction on the screen. But during live presentations, a presenter's voice is typically routed statically to the centre channel — regardless of where they're standing. When the audience sees a presenter on their left but hears their voice from the centre, this sensory mismatch increases cognitive load and breaks immersion.
+Pre-rendered dome content is mixed so audio matches the visuals on screen. In live presentations, a presenter's voice stays fixed on the centre channel no matter where they stand. When the audience sees the presenter to their left but hears their voice from the centre, audio and visuals conflict.
 
-This project solves the problem with two technologies working in unison:
+This project addresses the problem with two technologies:
 
-1. **IR Camera Tracking** — An IR-sensitive camera detects a bright IR LED worn by the presenter. The system maps the LED's pixel position to real-world room coordinates using a **homography** (a perspective transform calibrated on-site), applies an **alpha-beta filter** with optional moving-average smoothing to handle noise and occlusion, and outputs the result.
+1. **IR Camera Tracking** - An IR-sensitive camera detects a bright IR LED worn by the presenter. A **homography** (perspective transform calibrated on-site) maps pixel positions to room coordinates. An **alpha-beta filter** smooths the output and handles noise and occlusion. An optional moving-average filter adds further smoothing.
 
-2. **Hybrid VBAP/DBAP Spatial Panner** — A SuperCollider audio engine receives the tracker's coordinates via OSC and pans the presenter's voice through the 7.1 speaker array using a blend of **Vector Base Amplitude Panning** (VBAP, precise directional localization) and **Distance-Based Amplitude Panning** (DBAP, diffuse spatial spread). A weighted hybrid slider lets you crossfade between the two algorithms in real time.
+2. **Hybrid VBAP/DBAP Spatial Panner** - A SuperCollider engine receives tracker coordinates via OSC and pans the voice through the 7.1 array by blending **Vector Base Amplitude Panning** (VBAP) and **Distance-Based Amplitude Panning** (DBAP). A slider crossfades between the two algorithms in real time.
 
 A user study with N=17 participants compared three conditions: **VBAP**, **DBAP**, and a static mono-to-all **Standard** baseline. VBAP was preferred on 8 out of 9 evaluation questions including directionality, spatial quality, engagement, and overall preference.
 
@@ -52,7 +52,7 @@ A user study with N=17 participants compared three conditions: **VBAP**, **DBAP*
 
 - **IR-sensitive camera** (e.g. modified webcam with IR-pass filter, or IP camera like Axis). The camera index is set as the `CAMERA_INDEX` constant at the top of `ir_tracker.py`.
 - **IR LED emitter** worn by the presenter (shoulder height for calibration)
-- **Darkened room** — the system uses simple intensity thresholding, so ambient IR sources (stage lights, projectors) must be minimal. Projector light in the tested dome was invisible in IR.
+- **Darkened room** - the system uses intensity thresholding. Keep ambient IR sources (stage lights, projectors) to a minimum. Projector light in the tested dome was invisible in IR.
 - **7.1 speaker system** with an audio interface capable of 8-channel output (tested with RME MADIface USB)
 - **Computer** running both Python (tracking) and SuperCollider (audio engine)
 
@@ -125,7 +125,7 @@ The tracker opens the camera, detects the IR blob, applies the homography, runs 
 python ir_tracker.py --gui
 ```
 
-Launches the matplotlib Virtual Panner window alongside the camera feed. The red dot follows the tracked position. Sliders let you adjust DBAP blur, VBAP spread (side-pull), hybrid blend weight, and master gain in real time.
+Launches the matplotlib Virtual Panner window alongside the camera feed. The red dot follows the tracked position. Sliders control DBAP blur, VBAP spread (side-pull), hybrid blend weight, and master gain in real time.
 
 ### Command-Line Options
 
@@ -158,46 +158,46 @@ Launches the matplotlib Virtual Panner window alongside the camera feed. The red
 
 When running with `--record tracking.csv`, two measurement modes are available:
 
-- **Point test (SPACE):** Measures jitter — how much the tracked position deviates from a known static point over 10 seconds.
-- **Line test (L):** Measures dynamic accuracy — cross-track error as you walk a straight taped line on the floor.
+- **Point test (SPACE):** Measures jitter - how much the tracked position deviates from a known static point over 10 seconds.
+- **Line test (L):** Measures dynamic accuracy - cross-track error as you walk a straight taped line on the floor.
 
 Results are saved as CSV with columns: timestamp, test type, target info, raw position, filtered position, raw error, filtered error.
 
 ## Architecture
 
-### `ir_tracker.py` — IR Blob Tracker
+### `ir_tracker.py` - IR Blob Tracker
 
-The core pipeline, frame by frame:
+Frame-by-frame pipeline:
 
-1. **Capture:** Grab frame from camera at `TARGET_FPS` (45 fps default)
+1. **Capture:** Frame from camera at `TARGET_FPS` (45 fps default)
 2. **Blob detection:** Threshold grayscale image, apply ROI mask, morphological close, extract largest contour centroid
 3. **Coordinate transform:** Map pixel `(u, v)` → room `(x, y)` via homography (`calibration.json`), then normalize to unit circle by room radius
 4. **Alpha-beta filter:** Smooth measurement-to-estimate convergence (`alpha=0.3`), coast through occlusion with velocity decay (`velocity_decay=0.90`), clamp to max speed (`0.5 units/s`)
-5. **Moving Average (optional):** Togglable 2-frame sliding window for additional micro-jitter reduction
+5. **Moving Average (optional):** 2-frame sliding window for additional jitter reduction
 6. **OSC output:** Send `(x, y, 0)` to SuperCollider on `/source/position/xyz`
 
 The debug overlay on the camera feed shows: room boundary polygon, ROI rectangle, brightest pixel + intensity value, green blob centroid, orange ghost dot (filter prediction), tracking status, FPS counter, and test progress.
 
-### `HVDBAP.scd` — SuperCollider Hybrid Panner
+### `HVDBAP.scd` - SuperCollider Hybrid Panner
 
-The audio engine that receives OSC and processes audio:
+Receives OSC and processes audio:
 
 - **Input:** Live microphone (`SoundIn.ar(0)`) or buffer playback
-- **VBAP:** Precise vector-based panning between speaker pairs. Supports spread control that biases position toward side speakers based on azimuth (side-pull).
-- **DBAP:** Distance-based panning with configurable blur radius (`dbapBlur`) that controls spatial diffuseness and rolloff.
-- **Hybrid blend:** Linear crossfade between VBAP and DBAP gains, controlled by `hybridWeight` (0 = full DBAP, 1 = full VBAP).
+- **VBAP:** Vector-based panning between speaker pairs. Spread control biases position toward side speakers by azimuth (side-pull).
+- **DBAP:** Distance-based panning with configurable blur radius (`dbapBlur`).
+- **Hybrid blend:** Linear crossfade between VBAP and DBAP gains. Controlled by `hybridWeight` (0 = full DBAP, 1 = full VBAP).
 - **Output routing:** 8-channel hardware output mapped to the 7.1 dome layout with LFE channel low-pass filtered at 120 Hz.
 
 OSC addresses:
-- `/source/position/xyz` — target position (x, y, z)
-- `/source/control/dbapBlur` — DBAP spatial blur (0.2–2.0)
-- `/source/control/vbapSpread` — VBAP side-pull (0–1)
-- `/source/control/hybridWeight` — VBAP/DBAP blend (0–1)
-- `/source/control/gain` — Master gain (0–2)
+- `/source/position/xyz` - target position (x, y, z)
+- `/source/control/dbapBlur` - DBAP spatial blur (0.2-2.0)
+- `/source/control/vbapSpread` - VBAP side-pull (0-1)
+- `/source/control/hybridWeight` - VBAP/DBAP blend (0-1)
+- `/source/control/gain` - Master gain (0-2)
 
-Also includes a `monitorHeadphones` SynthDef for stereo headphone fold-down monitoring with proper channel mixing and attenuation.
+Includes `monitorHeadphones` SynthDef for stereo headphone monitoring.
 
-### `virtual_panner.py` — Matplotlib Control GUI
+### `virtual_panner.py` - Matplotlib Control GUI
 
 Interactive 2D visualizer and remote control:
 
@@ -218,9 +218,9 @@ Interactive 2D visualizer and remote control:
 
 ## The User Study
 
-A within-subjects experiment with **17 participants** across 5 seats in a row. Each participant experienced three 5-minute segments (VBAP, DBAP, Standard/mono-to-all) in randomized Latin-square order, then rated each on a 7-point Likert scale across 9 questions covering directionality, AV alignment, ventriloquism, spatial quality, smoothness, spatial spread, engagement, subjective preference, and elevation.
+A within-subjects experiment with **17 participants** across 5 seats. Each heard three 5-minute segments (VBAP, DBAP, Standard/mono-to-all) in randomized Latin-square order and rated them on a 7-point Likert scale across 9 questions: directionality, AV alignment, ventriloquism, spatial quality, smoothness, spatial spread, engagement, subjective preference, and elevation.
 
-**Statistical method:** Friedman tests (non-parametric repeated-measures ANOVA) for overall differences, followed by Wilcoxon signed-rank post-hoc tests with Bonferroni correction for pairwise comparisons.
+**Statistical method:** Friedman tests (non-parametric repeated-measures ANOVA) for overall differences and Wilcoxon signed-rank post-hoc tests with Bonferroni correction for pairwise comparisons.
 
 ## License
 
