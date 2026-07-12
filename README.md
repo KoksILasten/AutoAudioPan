@@ -228,4 +228,11 @@ This project is part of an MSc thesis at Linköping University. See `LICENSE` fo
 
 ## Citation
 
-Kling, M. (2025). *Automatic Audio Panning in Dome Theatre Environment: Evaluation of Real-time Immersive Source Panning Methods in Sparse Surround Dome Theatre*. MSc Thesis, Linköping University.
+Kling, M. (2026). *Automatic Audio Panning in Dome Theatre Environment: Evaluation of Real-time Immersive Source Panning Methods in Sparse Surround Dome Theatre*. MSc Thesis, Linköping University.
+
+URN: urn:nbn:se:liu:diva-225906
+ISRN: LiU-ITN-TEK-A--26/032--SE
+OAI: oai:DiVA.org:liu-225906
+DiVA, id: diva2:2081505
+
+http://www.diva-portal.org/smash/record.jsf?pid=diva2:2081505
